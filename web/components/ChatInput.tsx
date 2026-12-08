@@ -92,7 +92,7 @@ export default function ChatInput({ disabled, attachments, onRemove, onSend, onU
           <button
             onClick={send}
             disabled={blocked || !text.trim()}
-            className="rounded-lg bg-black px-3 py-1.5 text-sm text-white disabled:opacity-30"
+            className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm text-white disabled:opacity-30"
           >Send</button>
         </div>
         </div>

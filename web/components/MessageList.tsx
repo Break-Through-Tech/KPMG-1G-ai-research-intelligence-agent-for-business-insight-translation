@@ -18,7 +18,13 @@ function groupByPaper(sources: Source[]): Map<string, Source[]> {
 }
 
 const heading: Components["h3"] = ({ children }) => (
-  <h3 className="pt-2 font-sans text-sm font-semibold text-black/80">{children}</h3>
+  // data-section lets globals.css style each part of the answer.
+  <h3
+    data-section={String(children).trim().toLowerCase().replace(/\s+/g, "-")}
+    className="pt-4 font-sans text-sm font-semibold text-black/85 first:pt-0"
+  >
+    {children}
+  </h3>
 );
 
 /** Tailwind resets browser defaults, so headings and lists are styled here. */
@@ -39,7 +45,7 @@ function answerComponents(order: string[], byPaper: Map<string, Source[]>, ancho
       const source = byPaper.get(id)?.[0];
       return (
         // An inline link, not a button, so the line can't wrap between a word and its marker.
-        <sup className="ml-px">
+        <sup>
           <a
             href={`#${anchor(id)}`}
             onClick={(e) => {
@@ -47,7 +53,7 @@ function answerComponents(order: string[], byPaper: Map<string, Source[]>, ancho
               document.getElementById(anchor(id))?.scrollIntoView({ behavior: "smooth", block: "center" });
             }}
             title={source?.title ?? `arXiv:${id} (not retrieved)`}
-            className="rounded bg-black/5 px-1 font-sans text-[11px] text-black/60 hover:bg-black/10"
+            className="rounded bg-black/5 px-0.5 font-sans text-[11px] font-medium text-[var(--accent)] hover:bg-black/10"
           >
             {n}
           </a>
@@ -67,7 +73,7 @@ function AssistantMessage({ m }: { m: Message }) {
 
   return (
     <div className="space-y-2">
-      <div className="space-y-2 font-serif text-[16px] leading-relaxed">
+      <div className="answer space-y-2 font-serif text-[16px] leading-relaxed">
         <Markdown components={components}>{markdown}</Markdown>
       </div>
       {m.warning && <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{m.warning}</div>}

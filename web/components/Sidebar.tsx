@@ -25,7 +25,10 @@ export default function Sidebar({ chats, activeId, onNew, onSelect, onRename, on
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-black/10 bg-[#efefec] p-3">
-      <div className="px-2 pb-3 text-[15px] font-medium">KPMG AI Assistant</div>
+      <div className="px-2 pb-3">
+        <div className="text-[15px] font-medium">KPMG AI Assistant</div>
+        <div className="text-xs text-black/45">Research insights from arXiv</div>
+      </div>
       <button
         onClick={onNew}
         className="mb-4 rounded-lg border border-black/15 bg-white px-3 py-2 text-left text-sm hover:bg-black/5"
@@ -42,7 +45,9 @@ export default function Sidebar({ chats, activeId, onNew, onSelect, onRename, on
           <div
             key={c.id}
             className={`group flex items-center rounded-lg px-2 py-1.5 text-sm ${
-              c.id === activeId ? "bg-black/[0.08]" : "hover:bg-black/5"
+              c.id === activeId
+                ? "bg-white font-medium text-[var(--accent)] shadow-[inset_3px_0_0_var(--accent)]"
+                : "hover:bg-black/5"
             }`}
           >
             {editingId === c.id ? (
