@@ -68,7 +68,9 @@ def chat(req: ChatRequest):
         raise HTTPException(400, "Question is empty.")
     try:
         retriever, llm = _pipeline()
-        answer = summarize(req.question, retriever.search, llm, req.k)
+        answer = summarize(
+            req.question, retriever.search, llm, req.k, relevance_floor=retriever.relevance_floor
+        )
     except SystemExit as exc:  # the pipeline uses SystemExit for setup problems (no index, no key)
         raise HTTPException(503, str(exc))
     except Exception as exc:
@@ -90,7 +92,7 @@ def chat(req: ChatRequest):
         "answer": DUP_CITE.sub(r"\1", answer.text),
         "sources": sources,
         "unknownCitations": answer.unknown_citations,
-        "abstained": getattr(answer, "abstained", False),  # exists on the refine-retrieval branch
+        "abstained": answer.abstained,
     }
 
 
