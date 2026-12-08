@@ -21,8 +21,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from parse_and_chunk import FILENAME_RE
+from pull_arxiv import base_id
 from retrieve import Retriever
-from summarize import DEFAULT_K, make_llm, summarize
+from summarize import DEFAULT_K, extract_citations, make_llm, summarize
 
 ROOT = Path(__file__).resolve().parent.parent  # repo root, wherever uvicorn is started from
 DATA_DIR = ROOT / "data"  # same folder parse_and_chunk.py reads; data/*.pdf is gitignored
@@ -30,6 +31,31 @@ MAX_UPLOAD_MB = 40
 _index_lock = threading.Lock()
 
 DUP_CITE = re.compile(r"(\[arXiv:[^\]]+\])(?:\s*\1)+")
+BRACKET = re.compile(r"\[([^\[\]]*)\]")
+PASSAGE_NUMBERS = re.compile(r"\s*\d{1,2}(?:\s*,\s*\d{1,2})*\s*")
+
+
+def normalize_citations(text: str, hits: list) -> str:
+    """Rewrite citations as one [arXiv:ID] per paper so the UI can match them to sources.
+
+    The model sometimes cites passage numbers ([1][2]) instead of ids. Passages are
+    numbered from 1 in the order of hits. A bracket with a number outside that range
+    is left alone, since it is probably copied from a paper's own reference list.
+    """
+    retrieved = {base_id(h.arxiv_id): h.arxiv_id for h in hits}
+
+    def rewrite(match: re.Match) -> str:
+        if PASSAGE_NUMBERS.fullmatch(match[1]):
+            numbers = [int(n) for n in match[1].split(",")]
+            if not all(1 <= n <= len(hits) for n in numbers):
+                return match[0]
+            ids = [hits[n - 1].arxiv_id for n in numbers]
+        else:
+            ids = [retrieved.get(base_id(i), i) for i in extract_citations(match[0])]
+        return "".join(f"[arXiv:{i}]" for i in dict.fromkeys(ids)) or match[0]
+
+    return BRACKET.sub(rewrite, text)
+
 
 app = FastAPI(title="KPMG 1G Research Assistant API")
 app.add_middleware(
@@ -76,7 +102,8 @@ def chat(req: ChatRequest):
     except Exception as exc:
         raise HTTPException(500, f"Pipeline error: {exc}")
 
-    cited = set(answer.cited_ids)
+    text = DUP_CITE.sub(r"\1", normalize_citations(answer.text, answer.hits))
+    cited = set(re.findall(r"\[arXiv:([^\]]+)\]", text))
     sources = [
         {
             "arxivId": h.arxiv_id,
@@ -89,7 +116,7 @@ def chat(req: ChatRequest):
         for h in answer.hits
     ]
     return {
-        "answer": DUP_CITE.sub(r"\1", answer.text),
+        "answer": text,
         "sources": sources,
         "unknownCitations": answer.unknown_citations,
         "abstained": answer.abstained,
