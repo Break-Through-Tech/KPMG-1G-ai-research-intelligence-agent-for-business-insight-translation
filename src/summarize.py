@@ -4,6 +4,7 @@
     python src/summarize.py "your question" -k 8 --model gemini-3.6-flash --show-sources
     python src/summarize.py --batch data/benchmark/questions.jsonl --prompt v1   # old prompt, for comparison
     python src/summarize.py --batch data/benchmark/questions.jsonl --prompt v2
+    python src/summarize.py "your question" -k 10 --prompt codex_v1 --show-sources
 
 Retrieves the top-k chunks with retrieve.py (at most --max-per-paper from any one
 paper, so multi-paper questions get several papers), sends them to a free-tier
@@ -39,6 +40,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from evaluate_retrieval import paper_ranking
+from evidence import CODEX_V1_PROMPT, evidence_messages, passage_text, render_evidence
 from pull_arxiv import base_id
 from retrieve import CONTEXT_K, CONTEXT_MAX_PER_PAPER
 
@@ -49,7 +51,7 @@ MAX_CHARS_PER_CHUNK = 1500  # safety cap; normal 120-word chunks are well under 
 
 NOT_COVERED = "The retrieved papers do not cover this question."
 
-ARXIV_ID_RE = re.compile(r"\d{4}\.\d{4,5}(?:v\d+)?")
+ARXIV_ID_RE = re.compile(r"(?<![\w.])[0-9]{4}\.[0-9]{4,5}(?:v[0-9]+)?(?![\w.])")
 # Any [...] holding an arXiv id: [arXiv:A], [A], [arXiv:A, arXiv:B], [arXiv: A; B]
 CITATION_BRACKET_RE = re.compile(r"\[[^\[\]]*\d{4}\.\d{4,5}[^\[\]]*\]")
 
@@ -93,7 +95,9 @@ Rules:
 - Plain language. Explain any technical term in a few words the first time you use it.
 - Use no outside knowledge."""
 
-PROMPTS = {"v1": PROMPT_V1, "v2": PROMPT_V2}
+SYSTEM_PROMPT = PROMPT_V1  # old name, still used as the baseline in evaluate_summaries.py
+
+PROMPTS = {"v1": PROMPT_V1, "v2": PROMPT_V2, "codex_v1": CODEX_V1_PROMPT}
 
 
 @dataclass
@@ -107,6 +111,9 @@ class Answer:
     unknown_citations: list[str] = field(default_factory=list)  # cited but never retrieved
     abstained: bool = False  # True when the answer says the papers do not cover the question
     stopped_at_retrieval: bool = False  # True when the relevance floor stopped it before the LLM
+    raw_response: str = ""  # codex_v1's unmodified structured output for audit
+    evidence: list[dict] = field(default_factory=list)  # accepted claims and exact excerpts
+    validation_errors: list[str] = field(default_factory=list)
 
 
 def load_paper_info(path: Path = Path("data/metadata.csv")) -> dict[str, dict]:
@@ -128,9 +135,7 @@ def format_sources(hits: Sequence, max_chars: int = MAX_CHARS_PER_CHUNK, paper_i
     paper_info = paper_info or {}
     blocks = []
     for i, hit in enumerate(hits, start=1):
-        text = " ".join(hit.text.split())
-        if len(text) > max_chars:
-            text = text[:max_chars].rsplit(" ", 1)[0] + " ..."
+        text = passage_text(hit, max_chars)
         extra = paper_info.get(hit.arxiv_id, {})
         byline = " | ".join(x for x in (extra.get("first_author"), extra.get("published")) if x)
         header = f"[{i}] ID: {hit.arxiv_id} | {hit.title}" + (f" | {byline}" if byline else "")
@@ -140,6 +145,8 @@ def format_sources(hits: Sequence, max_chars: int = MAX_CHARS_PER_CHUNK, paper_i
 
 def build_messages(question: str, hits: Sequence, prompt: str = "v2", paper_info: dict | None = None) -> list[tuple[str, str]]:
     """(role, content) pairs. LangChain chat models accept these directly."""
+    if prompt == "codex_v1":
+        return evidence_messages(question, hits, MAX_CHARS_PER_CHUNK)
     human = f"Sources:\n\n{format_sources(hits, paper_info=paper_info)}\n\nQuestion: {question}"
     return [("system", PROMPTS[prompt]), ("human", human)]
 
@@ -186,6 +193,27 @@ def not_covered_answer(question: str, hits: Sequence) -> Answer:
     )
 
 
+def response_text(response) -> str:
+    """Support LangChain text properties/methods and text content blocks."""
+    text = getattr(response, "text", None)
+    # Current LangChain exposes a callable str subclass; read it as a property
+    # before considering older method-style messages, avoiding a deprecation.
+    if isinstance(text, str):
+        return text.strip()
+    if callable(text):
+        text = text()
+    if isinstance(text, str):
+        return text.strip()
+    content = getattr(response, "content", None)
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        return "\n".join(block["text"] for block in content
+                         if isinstance(block, dict) and block.get("type") == "text"
+                         and isinstance(block.get("text"), str)).strip()
+    return ""
+
+
 def summarize(
     question: str,
     search: Callable[..., Sequence],
@@ -198,6 +226,10 @@ def summarize(
 ) -> Answer:
     """search(question, k, max_per_paper=...) returns hits like retrieve.Retriever.search does.
     llm is any LangChain chat model. relevance_floor=None skips the retrieval-level check."""
+    if k <= 0:
+        raise ValueError("k must be positive")
+    if prompt not in PROMPTS:
+        raise ValueError(f"Unknown summarization prompt: {prompt}")
     hits = list(search(question, k, max_per_paper=max_per_paper))
     if not hits:
         return Answer(question=question, text="No chunks were retrieved, so there is nothing to summarize.")
@@ -205,7 +237,12 @@ def summarize(
         return not_covered_answer(question, hits)
 
     retrieved = paper_ranking([h.arxiv_id for h in hits])
-    text = llm.invoke(build_messages(question, hits, prompt, paper_info)).text.strip()
+    raw = response_text(llm.invoke(build_messages(question, hits, prompt, paper_info)))
+    evidence, errors = [], []
+    if prompt == "codex_v1":
+        text, evidence, errors = render_evidence(raw, hits, MAX_CHARS_PER_CHUNK)
+    else:
+        text = raw
     cited = extract_citations(text)
     retrieved_base = {base_id(r) for r in retrieved}
     cited_base = {base_id(c) for c in cited}
@@ -218,6 +255,9 @@ def summarize(
         uncited_sources=[r for r in retrieved if base_id(r) not in cited_base],
         unknown_citations=[c for c in cited if base_id(c) not in retrieved_base],
         abstained=is_abstention(text),
+        raw_response=raw if prompt == "codex_v1" else "",
+        evidence=evidence,
+        validation_errors=errors,
     )
 
 
@@ -249,6 +289,8 @@ def print_answer(answer: Answer, show_sources: bool = False, paper_info: dict | 
         print(f"      https://arxiv.org/abs/{pid}")
     if answer.unknown_citations:
         print(f"\nWARNING: cites papers that were not retrieved: {', '.join(answer.unknown_citations)}")
+    if answer.validation_errors:
+        print("\nEvidence validation: " + "; ".join(answer.validation_errors))
     if show_sources:
         print()
         for hit in answer.hits:
@@ -302,7 +344,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-per-paper", type=int, default=DEFAULT_MAX_PER_PAPER, help="0 for no cap")
     parser.add_argument("--db", type=Path, default=Path("chroma_db"))
     parser.add_argument("--model", default=None, help=f"default: GEMINI_MODEL from .env, else {DEFAULT_MODEL}")
-    parser.add_argument("--prompt", choices=sorted(PROMPTS), default="v2", help="v1 is the October prompt")
+    parser.add_argument("--prompt", choices=sorted(PROMPTS), default="v2", help="v1 is the October prompt; codex_v1 checks quoted evidence")
     parser.add_argument("--show-sources", action="store_true", help="also print the retrieved chunks")
     parser.add_argument("--batch", type=Path, default=None, help="JSONL of questions to answer in one run")
     parser.add_argument("--out", type=Path, default=Path("data/processed/answers"))
