@@ -48,6 +48,12 @@ class NormalizeCitationsTest(unittest.TestCase):
         self.assertEqual(api.normalize_citations("A [1, 2].", self.hits), f"A {both}.")
         self.assertEqual(api.normalize_citations("A [arXiv:2611.21577, arXiv:2608.20318].", self.hits), f"A {both}.")
 
+    def test_lenticular_citations_are_mapped_like_the_others(self):
+        text = "A provider【1†L3-L7】【2†L1-L5】. B【arXiv:2608.20318】. C 【2】."
+        one, two = "[arXiv:2611.21577v1]", "[arXiv:2608.20318v1]"
+        self.assertEqual(api.normalize_citations(text, self.hits), f"A provider{one}{two}. B{two}. C {two}.")
+        self.assertEqual(api.normalize_citations("D【9†L1】 and 【注】.", self.hits), "D【9†L1】 and 【注】.")
+
     def test_other_brackets_are_left_alone(self):
         text = "Prior work [14], a range [0, 1], an upload [arXiv:my-notes], a word [sic]."
         self.assertEqual(api.normalize_citations(text, self.hits), text)

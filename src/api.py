@@ -31,7 +31,8 @@ MAX_UPLOAD_MB = 40
 _index_lock = threading.Lock()
 
 DUP_CITE = re.compile(r"(\[arXiv:[^\]]+\])(?:\s*\1)+")
-BRACKET = re.compile(r"\[([^\[\]]*)\]")
+# [...] or 【...】; in the second form anything after † is a line reference, as in 【1†L3-L7】
+BRACKET = re.compile(r"\[([^\[\]]*)\]|【([^【】†]*)(?:†[^【】]*)?】")
 PASSAGE_NUMBERS = re.compile(r"\s*\d{1,2}(?:\s*,\s*\d{1,2})*\s*")
 
 
@@ -45,13 +46,14 @@ def normalize_citations(text: str, hits: list) -> str:
     retrieved = {base_id(h.arxiv_id): h.arxiv_id for h in hits}
 
     def rewrite(match: re.Match) -> str:
-        if PASSAGE_NUMBERS.fullmatch(match[1]):
-            numbers = [int(n) for n in match[1].split(",")]
+        inner = match[1] if match[1] is not None else match[2]
+        if PASSAGE_NUMBERS.fullmatch(inner):
+            numbers = [int(n) for n in inner.split(",")]
             if not all(1 <= n <= len(hits) for n in numbers):
                 return match[0]
             ids = [hits[n - 1].arxiv_id for n in numbers]
         else:
-            ids = [retrieved.get(base_id(i), i) for i in extract_citations(match[0])]
+            ids = [retrieved.get(base_id(i), i) for i in extract_citations(f"[{inner}]")]
         return "".join(f"[arXiv:{i}]" for i in dict.fromkeys(ids)) or match[0]
 
     return BRACKET.sub(rewrite, text)
