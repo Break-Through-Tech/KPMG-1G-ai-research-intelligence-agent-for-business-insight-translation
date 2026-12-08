@@ -75,10 +75,14 @@ function AssistantMessage({ m }: { m: Message }) {
         <SourceCard key={id} n={order.indexOf(id) + 1} anchor={anchor(id)} sources={byPaper.get(id)!} />
       ))}
       {uncited.length > 0 && (
-        <>
-          <div className="pt-1 text-xs text-black/40">Also retrieved</div>
-          {uncited.map((id) => <SourceCard key={id} sources={byPaper.get(id)!} />)}
-        </>
+        <details>
+          <summary className="cursor-pointer pt-1 text-xs text-black/40 hover:text-black/70">
+            Also retrieved ({uncited.length})
+          </summary>
+          <div className="mt-2 space-y-2">
+            {uncited.map((id) => <SourceCard key={id} sources={byPaper.get(id)!} />)}
+          </div>
+        </details>
       )}
     </div>
   );
