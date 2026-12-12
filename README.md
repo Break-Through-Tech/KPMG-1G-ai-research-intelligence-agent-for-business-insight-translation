@@ -4,9 +4,9 @@ A retrieval-augmented generation (RAG) system that answers business questions fr
 research. Ask a question in plain English and it finds the relevant arXiv papers, summarizes what
 they found, and explains what it means for the business, with citations back to the papers.
 
-**Host company:** KPMG
-**Program:** Break Through Tech AI Studio, Fall 2026 (Team KPMG 1G)
-**Challenge Advisors:** Abhinav Raghunathan and Ari Krause, KPMG
+**Host company:** KPMG\
+**Program:** Break Through Tech AI Studio, Fall 2026 (Team KPMG 1G)\
+**Challenge Advisors:** Abhinav Raghunathan and Ari Krause, KPMG\
 **AI Studio Coach:** Alexandra Ladyzhensky, Break Through Tech
 
 ---
@@ -29,7 +29,7 @@ they found, and explains what it means for the business, with citations back to 
 
 | Name | GitHub | Contributions |
 |---|---|---|
-| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo and environment setup, arXiv pull script, PDF parsing and chunking, retrieval evaluation (Recall@k, MRR), hub correction and ranking work |
+| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo setup, PDF parsing and chunking, retrieval evaluation and tuning |
 | Sarah Khadder | [@skhadder](https://github.com/skhadder) | Benchmark questions and scoring rubrics, web chat interface and API, PDF upload, final demo integration |
 | Amy Weston | [@amyweston](https://github.com/amyweston) | Baseline RAG pipeline, evidence-first summarization with citation checks (`evidence.py`, `evaluate_summaries.py`) |
 | Nathanielle Onchengco | [@Nathanielle-dev](https://github.com/Nathanielle-dev) | arXiv corpus collection and metadata |

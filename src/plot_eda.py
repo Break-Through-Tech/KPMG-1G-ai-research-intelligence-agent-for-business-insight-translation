@@ -111,10 +111,10 @@ def plot_crosslisting(rows: list[dict], out: Path, plt) -> None:
     multi = sum(y for x, y in zip(xs, ys) if x > 1)
     ax.set_title(f"{multi} of {len(rows)} papers are cross-listed", color=TEXT, loc="left")
     ax.annotate(
-        "Every paper is listed in cs.AI, and most also sit in one\n"
-        "or two other fields (robotics, NLP, ML). Topics overlap,\n"
-        "so retrieval has to separate papers that look alike.",
-        xy=(0.98, 0.70), xycoords="axes fraction", ha="right", fontsize=8.5, color=TEXT_MUTED,
+        "Every paper is listed in cs.AI,\n"
+        "and most also sit in one or two\n"
+        "other fields (robotics, NLP, ML).",
+        xy=(0.99, 0.62), xycoords="axes fraction", ha="right", fontsize=8.5, color=TEXT_MUTED,
     )
     fig.tight_layout()
     fig.savefig(out / "corpus_crosslisting.png", dpi=150)
