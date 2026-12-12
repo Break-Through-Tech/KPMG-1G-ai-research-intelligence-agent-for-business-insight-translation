@@ -1,59 +1,122 @@
 # AI Research Intelligence Agent for Business Insight Translation
 
-A retrieval-augmented generation (RAG) system over public AI research from arXiv. Given a
-natural-language question, it retrieves the relevant papers, summarizes the findings, and
-translates them into business-relevant implications with citations back to the source papers.
+A retrieval-augmented generation (RAG) system that answers business questions from recent AI
+research. Ask a question in plain English and it finds the relevant arXiv papers, summarizes what
+they found, and explains what it means for the business, with citations back to the papers.
 
 **Host company:** KPMG
 **Program:** Break Through Tech AI Studio, Fall 2026 (Team KPMG 1G)
-
-**Challenge Advisor:** Ari Krause / Abhinav Raghunathan, KPMG
-
+**Challenge Advisors:** Abhinav Raghunathan and Ari Krause, KPMG
 **AI Studio Coach:** Alexandra Ladyzhensky, Break Through Tech
 
 ---
 
-### Team Members
+## Project Highlights
 
-| Name | GitHub Handle | Contribution |
+- Built an end-to-end RAG pipeline over **50 arXiv papers (6,379 text chunks)**: PDF parsing,
+  chunking, embeddings, ChromaDB search and cited LLM answers, plus a chat interface for demos.
+- Raised **Recall@5 from 84.6% to 90.4%** and **MRR from 0.761 to 0.835** on a fixed 26-question
+  benchmark, mainly by correcting "hub" papers that ranked high for almost every question.
+- Improved **citation precision to 89.1%** and **citation recall to 78.5%** with an evidence-first
+  prompt that makes the model quote the passage behind each claim.
+- Added "not covered" handling so the system declines questions the corpus cannot answer.
+- Made retrieval results reproducible: the paper list, benchmark and evaluation scripts are all
+  committed, and unit tests cover parsing, retrieval, evaluation, summarization and the API.
+
+---
+
+## Team Members
+
+| Name | GitHub | Contributions |
 |---|---|---|
-| Arsenii Chan | @ArseniiChan | Repo and environment setup, parsing and chunking pipeline, baseline RAG pipeline |
-| Sarah Khadder | @skhadder | Evaluation framework: benchmark queries and scoring rubrics |
-| Amy Weston | @amyweston | Exploratory data analysis, baseline RAG pipeline |
-| Nathanielle Onchengco | @Nathanielle-dev | arXiv corpus collection and metadata |
+| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo and environment setup, arXiv pull script, PDF parsing and chunking, retrieval evaluation (Recall@k, MRR), hub correction and ranking work |
+| Sarah Khadder | [@skhadder](https://github.com/skhadder) | Benchmark questions and scoring rubrics, web chat interface and API, PDF upload, final demo integration |
+| Amy Weston | [@amyweston](https://github.com/amyweston) | Baseline RAG pipeline, evidence-first summarization with citation checks (`evidence.py`, `evaluate_summaries.py`) |
+| Nathanielle Onchengco | [@Nathanielle-dev](https://github.com/Nathanielle-dev) | arXiv corpus collection and metadata |
 
 ---
 
 ## Project Overview
 
-KPMG needs a faster way to monitor the volume of AI research being published and turn it into
-something a business audience can act on. Reading and triaging arXiv by hand does not scale.
+New AI research comes out on arXiv every day. KPMG teams need to know which papers matter to
+their clients and what they mean in business terms, and reading and triaging them by hand does
+not scale.
 
-This project builds a prototype that does three things:
+We built a prototype research assistant that does three things:
 
-1. **Retrieve** the papers relevant to a natural-language query
-2. **Summarize** what each paper actually found
-3. **Translate** those findings into business implications, with citations
+1. **Retrieve** the papers relevant to a natural-language question
+2. **Summarize** what those papers found, quoting the evidence
+3. **Translate** the findings into business implications, with citations back to each paper
 
-Scope is a working prototype with a documented evaluation approach. Out of scope: production
-deployment, fine-tuning foundation models, autonomous multi-agent orchestration, and any use of
-PII, regulated, internal, or client data.
+For KPMG, the goal is less time spent screening papers and answers that can be traced back to a
+source, so a person can check them before they reach a client.
 
-**Success criteria (set by the Challenge Advisor):** retrieval relevance, summary accuracy and
-clarity, business usefulness of the translated output, and human validation by KPMG stakeholders.
+Scope is a working prototype with a documented, repeatable evaluation. Out of scope: production
+deployment, fine-tuning foundation models, autonomous multi-agent orchestration, and any PII,
+regulated, internal or client data. Only public arXiv papers are used.
+
+Success criteria, set by the Challenge Advisors: retrieval relevance, summary accuracy and
+clarity, business usefulness, and human validation by KPMG stakeholders.
 
 ---
 
-## Milestones
+## Setup and Installation
 
-| Month | Milestone | Status |
-|---|---|---|
-| September | Foundation and baseline RAG: ingest the arXiv corpus, define the evaluation framework, stand up a baseline retrieval pipeline | In progress |
-| October | Pipeline development and evaluation: retrieval + summarization, prompt engineering for business translation | Not started |
-| November | Refinement, interaction layer, documentation and final delivery | Not started |
+Requirements: Python 3.10+, and Node 18+ for the chat interface.
 
-Tasks are tracked as GitHub Issues against the matching Milestone and on our
-[GitHub Project board](https://github.com/orgs/Break-Through-Tech/projects/224).
+**1. Clone and install**
+
+```bash
+git clone https://github.com/Break-Through-Tech/KPMG-1G-ai-research-intelligence-agent-for-business-insight-translation.git
+cd KPMG-1G-ai-research-intelligence-agent-for-business-insight-translation
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt  # includes PyTorch, takes a few minutes
+```
+
+**2. Add an LLM key**
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, either set `LLM_PROVIDER=groq` and `GROQ_API_KEY` (free key at
+https://console.groq.com/keys), or leave `LLM_PROVIDER` empty and set `GOOGLE_API_KEY` for
+Gemini. `.env` is gitignored; never commit a key.
+
+**3. Get the corpus and build the index**
+
+```bash
+python src/pull_arxiv.py --ids-from data/metadata.csv   # downloads the 50 papers into data/
+python src/parse_and_chunk.py                           # data/*.pdf -> data/processed/chunks.jsonl
+python src/build_index.py                               # -> chroma_db/ (first run downloads the embedding model)
+```
+
+**4. Ask a question**
+
+```bash
+python src/retrieve.py "How are AI agents being evaluated on real computer tasks?" -k 5
+python src/summarize.py "How are AI agents being evaluated on real computer tasks?"
+```
+
+**5. Run the chat interface** (two terminals, details in [web/README.md](web/README.md))
+
+```bash
+uvicorn api:app --app-dir src --port 8000      # terminal 1, from the repo root
+cd web && npm install && npm run dev            # terminal 2, then open http://localhost:3000
+```
+
+**6. Reproduce the evaluation and charts**
+
+```bash
+python src/evaluate_retrieval.py --out-of-scope data/benchmark/out_of_scope.jsonl
+python src/plot_eval.py                         # retrieval charts -> docs/figures/
+python src/plot_eda.py                          # corpus charts -> docs/figures/
+python -m unittest discover -s tests -v
+```
+
+Team resources: [shared Colab notebook](https://colab.research.google.com/drive/1XHMbyuiAU2lzfe9NQBzN-Uz2XzLwgiBT)
+and [shared Drive folder](https://drive.google.com/drive/folders/1AGX5d8Osa8sMA0KQxRUkUPwzUZWLAVgg).
 
 ---
 
@@ -62,234 +125,203 @@ Tasks are tracked as GitHub Issues against the matching Milestone and on our
 ```
 .
 ├── data/
-│   ├── *.pdf                     # arXiv papers
-│   ├── benchmark/                # evaluation questions (see data/benchmark/README.md)
-│   ├── reference_queries.txt     # advisor's sample prompts, used by the hub correction
-│   └── processed/                # generated by the scripts, not committed
+│   ├── metadata.csv              # the 50 papers in the corpus (id, title, authors, dates, categories, abstract)
+│   ├── benchmark_ids.txt         # the 20 papers the benchmark questions are written about
+│   ├── benchmark/                # evaluation questions and scoring rubric (see data/benchmark/README.md)
+│   ├── reference_queries.txt     # the advisors' sample user prompts, used by the hub correction
+│   └── processed/                # generated chunks and eval output, not committed
+├── demo/                         # a paper outside the corpus, for demoing PDF upload
 ├── docs/
 │   ├── eval/                     # evaluation write-ups
-│   └── figures/                  # charts drawn by src/plot_eval.py
-├── notebooks/                    # EDA and experiments
-├── src/
-│   ├── parse_and_chunk.py        # PDFs -> cleaned chunks (Issue #4)
-│   ├── build_index.py            # chunks -> embeddings in ChromaDB, with hub correction (Issue #15)
-│   ├── retrieve.py               # top-k search over the index
-│   ├── summarize.py              # question -> cited answer from the retrieved chunks
-│   ├── evaluate_retrieval.py     # Recall@k and MRR against a benchmark, out-of-scope check
-│   └── plot_eval.py              # bar charts from the eval output
-├── tests/
+│   └── figures/                  # charts drawn by plot_eval.py and plot_eda.py
+├── src/                          # pipeline, evaluation and API (see Code Highlights)
+├── tests/                        # unit tests
+├── web/                          # Next.js chat interface
+├── requirements.txt
 └── README.md
 ```
 
 ---
 
-## Setup and Installation
-
-**1. Clone the repository**
-
-```bash
-git clone https://github.com/Break-Through-Tech/KPMG-1G-ai-research-intelligence-agent-for-business-insight-translation.git
-cd KPMG-1G-ai-research-intelligence-agent-for-business-insight-translation
-```
-
-**2. Create a virtual environment**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-```
-
-```bash
-pip install -r requirements.txt
-```
-
-**3. Environment variables**
-
-API keys go in a local `.env` file. Never commit a key.
-
-```bash
-cp .env.example .env
-```
-
-Then set `LLM_PROVIDER=groq` and `GROQ_API_KEY` (free key at https://console.groq.com/keys), or leave `LLM_PROVIDER` empty and set `GOOGLE_API_KEY` for Gemini. To run the chat UI, see [web/README.md](web/README.md).
-
-**4. Data**
-
-Five seeded arXiv cs.AI papers are already in `data/`. The full corpus is pulled by the
-ingestion script (see Issue #2) rather than committed by hand.
-
-**5. Shared Colab notebook**
-
-Shared team notebook: [KPMG1G_baseline_rag.ipynb](https://colab.research.google.com/drive/1XHMbyuiAU2lzfe9NQBzN-Uz2XzLwgiBT)
-
-Shared Drive folder: [KPMG 1G — AI Studio Fall 2026](https://drive.google.com/drive/folders/1AGX5d8Osa8sMA0KQxRUkUPwzUZWLAVgg)
-
-**6. Run the pipeline**
-
-```bash
-python src/parse_and_chunk.py                  # data/*.pdf -> data/processed/chunks.jsonl
-python src/build_index.py                      # -> chroma_db/ (first run downloads the embedding model)
-python src/retrieve.py "your question" -k 5    # try a query
-python src/summarize.py "your question"        # cited answer (needs a Groq or Gemini key in .env)
-python src/evaluate_retrieval.py --out-of-scope data/benchmark/out_of_scope.jsonl
-python -m unittest discover -s tests -v
-```
-
-In Colab, run the same commands with a `!` in front after `%cd` into the repo.
-
----
-
 ## Data Exploration
 
-Dataset: recent papers from [arXiv cs.AI](https://arxiv.org/list/cs.AI/recent), PDF plus
-metadata (id, title, authors, date, abstract, categories). Under 1 GB.
+**Dataset.** 50 recent papers from [arXiv](https://arxiv.org/), all listed under cs.AI, published
+Aug 20 to Oct 26, 2026. For each paper we keep the PDF and its metadata: arXiv ID, title, authors,
+publication date, categories and abstract (`data/metadata.csv`). The corpus is two groups:
 
-EDA is tracked in Issue #3 and will cover length distribution, section structure, per-paper parse
-failure rate, and metadata gaps. Findings and visualizations will be added here once that work
-lands.
+- **20 benchmark papers**, the ones our evaluation questions are written about
+- **30 additional papers**, the newest cs.AI papers on Oct 27
+
+Only the 5 seed PDFs are committed (pulled PDFs can be 20 MB or more); `pull_arxiv.py` downloads
+the exact same 50 papers from `metadata.csv`, so every teammate indexes an identical corpus.
+
+**Preprocessing.**
+- **Text extraction:** `pypdfium2` is the main extractor. `pypdf` joined words on some pages
+  ("agentsdo", "Evenautoresearch"), so it is only a fallback for pages pypdfium2 cannot read.
+- **Cleaning:** line-break hyphens are rejoined ("learn- ing" becomes "learning") while real
+  compounds ("real-world") are kept, and reference lists are cut so bibliographies are not
+  indexed. The reference list is now detected in all 50 papers (5 were missed before).
+- **Chunking:** 120-word chunks with a 20-word overlap, near-duplicates removed. Result:
+  **6,379 chunks**.
+
+**What the exploration showed.**
+
+![Corpus by primary arXiv category](docs/figures/corpus_categories.png)
+
+Every paper is in cs.AI, but only 18 of 50 list it as their primary category. The rest are mostly
+robotics (cs.RO), machine learning (cs.LG) and language (cs.CL) papers, so one business question
+can match papers from very different fields.
+
+![How many categories each paper is listed under](docs/figures/corpus_crosslisting.png)
+
+43 of 50 papers are cross-listed in two or more categories, so the topics overlap a lot. Retrieval
+has to tell apart papers that use similar language.
+
+![Evaluation question sets](docs/figures/benchmark_composition.png)
+
+The benchmark has 26 scored questions (20 single-paper, 6 needing 2 to 4 papers) written the way
+a KPMG analyst would ask them, plus 13 questions the corpus cannot answer. The 10 smoke questions
+are written from abstracts, so they overstate accuracy and are only used as a sanity check.
 
 ---
 
 ## Model Development
 
-Baseline stack, per the Challenge Advisor's recommended tooling:
+**Architecture.**
 
-| Stage | Choice |
+```
+arXiv papers -> PDF parsing -> cleaning and chunking -> embeddings -> ChromaDB
+                                                                         |
+question -> embed -> search with hub correction -> top 8 chunks (max 2 per paper)
+                                                                         |
+                       LLM with an evidence-first prompt -> answer + quoted evidence + citations
+```
+
+**Choices and why we made them.**
+
+| Stage | Choice | Why |
+|---|---|---|
+| PDF parsing | `pypdfium2`, `pypdf` as fallback | pypdf alone dropped spaces between words, which broke search on those passages |
+| Chunking | 120 words, 20-word overlap | small enough to point at one finding, overlap keeps sentences from being cut in half |
+| Embeddings | `all-MiniLM-L6-v2`, centered, with CSLS hub correction | fast on a laptop and free; the correction fixes its main weakness on this corpus (below) |
+| Vector store | ChromaDB, exact search | simple local setup; exact search makes every eval run give the same numbers |
+| Context sent to the LLM | 8 chunks, at most 2 per paper | guarantees at least 4 papers, which is the most any benchmark question needs |
+| Generation | Gemini or Groq (configurable), via LangChain | free tiers that fit a student project; switching providers is one line in `.env` |
+| Prompt | evidence-first (`codex_v1`) | the model must quote an exact passage for every claim, and the code checks the quote exists |
+
+**Hub correction.** A few generic papers sat close to every question in embedding space. One
+survey was in the top 5 for 14 of the 26 benchmark questions. We center the embeddings on the
+corpus mean and penalize each chunk by how close it sits to typical user questions (CSLS,
+Conneau et al., 2018, using the advisors' sample prompts). It needs no new model and adds no
+query time.
+
+**Tried and dropped:** BM25 hybrid search (better Recall@1, worse Recall@5), a cross-encoder
+reranker (worse and 4.7 s per query), bge-small and bge-reranker-base, and prepending titles to
+chunks. Full numbers are in [docs/eval/retrieval_tuning_nov.md](docs/eval/retrieval_tuning_nov.md).
+
+---
+
+## Code Highlights
+
+| File | What it does |
 |---|---|
-| PDF parsing | `pypdfium2`, with `pypdf` for pages pypdfium2 cannot read (pypdf alone joins some words, e.g. "agentsdo") |
-| Chunking | 120-word chunks, 20-word overlap, near-duplicates removed |
-| Embeddings | `sentence-transformers/all-MiniLM-L6-v2`, centered, with a CSLS hub correction |
-| Vector store | `ChromaDB` |
-| Orchestration | `LangChain` |
-| Generation | Free-tier Gemini API, prompt v2 (see below) |
-
-The reasons for each retrieval choice, and the alternatives that were tested and dropped, are in
-[docs/eval/retrieval_tuning_nov.md](docs/eval/retrieval_tuning_nov.md).
+| `src/pull_arxiv.py` | Downloads papers and metadata from arXiv; `--ids-from` pulls a fixed list so the whole team indexes the same corpus |
+| `src/parse_and_chunk.py` | Extracts text from each PDF, cleans it, removes reference lists and writes overlapping chunks |
+| `src/build_index.py` | Embeds the chunks, applies the hub correction and stores them in ChromaDB |
+| `src/retrieve.py` | Exact top-k search over the index, with a per-paper cap and a relevance floor for out-of-scope questions |
+| `src/summarize.py` | Turns a question and its retrieved chunks into a cited answer; supports Gemini, Groq and Ollama |
+| `src/evidence.py` | The evidence-first prompt and the check that every quoted excerpt really appears in a passage |
+| `src/evaluate_retrieval.py` | Scores retrieval with Recall@k and MRR against the benchmark, and checks out-of-scope handling |
+| `src/evaluate_summaries.py` | Runs the summarization benchmark and computes citation precision and recall |
+| `src/api.py` | FastAPI layer used by the chat interface: `/chat`, `/upload`, `/papers` |
+| `web/` | Next.js chat interface with numbered citations, source cards and drag-and-drop PDF upload |
+| `src/plot_eval.py`, `src/plot_eda.py` | Draw the charts in this README from the eval output and the committed data |
 
 ---
 
 ## Results and Key Findings
 
-### Ranking and relevance (Nov, Issue #15)
+**Retrieval** on the 26-question benchmark (same corpus, questions and embedding model in every
+column):
 
-Same corpus, benchmark and embedding model as the Oct 27 baseline below. Nov 3 is the Issue #15
-retrieval work on 5,940 chunks. Nov 10 is the same retrieval on 6,379 chunks from the fixed parser
-(see "Parser" below).
-
-| Metric | Oct 27 baseline | Nov 3 | Nov 10 |
+| Metric | Oct 27 baseline | Nov 3 (hub correction) | Nov 10 (final, fixed parser) |
 |---|---|---|---|
 | Recall@1 | 0.542 | 0.696 | 0.657 |
 | Recall@3 | 0.814 | 0.853 | 0.875 |
-| Recall@5 | 0.846 | 0.904 | 0.904 |
-| MRR | 0.761 | 0.854 | 0.835 |
+| Recall@5 | 0.846 | 0.904 | **0.904** |
+| MRR | 0.761 | 0.854 | **0.835** |
 
 ![Retrieval scores before and after](docs/figures/before_after.png)
 
 ![Where the first relevant paper ranked](docs/figures/first_correct_rank.png)
 
-What changed:
-- **Hub correction.** A few generic papers came up for almost every question (2610.18842v1 was in
-  the top 5 for 14 of 26). Embeddings are now centered on the corpus mean, and each chunk is
-  penalized by how close it sits to typical user questions (CSLS, using the advisor's 46 sample
-  prompts). It improves both halves of the benchmark, needs no new model and adds no query time.
-- **More papers reach the LLM.** `summarize.py` now sends 8 chunks with at most 2 per paper. On
-  multi-paper questions, the share of relevant papers in the LLM's context went from 0.278 to 0.625.
-- **Parser.** pypdfium2 is now the primary extractor. pypdf joined words on ordinary pages
-  ("agentsdo", "Evenautoresearch") too sparsely for the garbled-page check to catch, and those
-  passages reached the UI and the LLM. Line-break hyphens now keep real compounds ("real-world")
-  and rejoin split words ("learning"). The reference list is found in all 50 papers (5 were
-  missed before, so their bibliographies were being indexed). G-CARL (2608.20331v1) yields 58
-  chunks, up from 25 on Oct 27. Retrieval moves within the noise band described in
-  `docs/eval/retrieval_tuning_nov.md`; the papers that reach the LLM do not change.
-- **"Not covered" handling.** 13 questions the corpus cannot answer are in
-  `data/benchmark/out_of_scope.jsonl`. No retrieval score separates them cleanly from real
-  questions, so a conservative floor stops the obvious ones (3 of 13 on the Nov 10 index, no
-  in-scope question affected) and the prompt handles the rest.
-- **Prompt v2** follows the answer pattern in the advisor's sample-prompts document: answer,
-  evidence per paper, limitations, business implications, citations with author and date. It has
-  not been scored yet (needs a Gemini key); `summarize.py --batch` runs v1 and v2 over the
-  benchmark for rubric scoring.
+**Summarization.** The evidence-first prompt raised citation precision to **89.13%** (+4.28
+points) and citation recall to **78.53%** (+4.81 points) over the earlier prompt, as reported in
+our final presentation. These were measured with `evaluate_summaries.py`.
 
-Tried and dropped: BM25 hybrid search (better Recall@1, worse Recall@5), the ms-marco
-cross-encoder reranker (worse, 4.7 s per query), bge-small and bge-reranker-base, and titles
-prepended to chunks. Numbers for each are in the write-up.
+**Context sent to the LLM.** On multi-paper questions, the share of relevant papers that reach the
+model went from 0.278 to 0.625 after switching to 8 chunks with at most 2 per paper.
 
-The smoke set scores Recall@1 0.900, Recall@5 1.000, MRR 0.933 (0.950 before).
+**Out-of-scope questions.** No retrieval score cleanly separates the 13 unanswerable questions
+from real ones. A conservative floor stops the clearest cases (3 of 13) without blocking any real
+question, and the prompt is instructed to decline the rest when the passages do not answer
+them.
 
-Some of the remaining misses are labeling gaps rather than retrieval errors. The answer keys
-predate the 30 papers added on Oct 27, and some of those papers answer the broad questions (for
-example, four clinical papers for q25). Proposed additions are listed in the write-up for review;
-the benchmark itself is unchanged.
+---
 
-### Baseline retrieval (Oct 27)
+## Discussion and Reflection
 
-Corpus: 50 arXiv cs.AI papers, listed in `data/metadata.csv`. That is the 20 papers the benchmark
-asks about (`data/benchmark_ids.txt`) plus the 30 newest cs.AI papers on Oct 27. 5,897 chunks,
-`all-MiniLM-L6-v2` embeddings, ChromaDB, default chunking (120 words, 20 overlap).
+**What worked**
+- Fixing the PDF text before tuning anything else. pypdf was joining words ("agentsdo"), which
+  made some passages hard to find and put garbled text in answers. After the parser fix, one
+  paper (G-CARL) went from 25 usable chunks to 58.
+- Freezing the 26 benchmark questions on Oct 15. Every change after that was scored on the same
+  test, so we could tell a real gain from noise.
+- Looking at which papers came back for the wrong questions. That is how we found the hub
+  papers, and the fix for them helped more than any reranker we tried.
+- Making the model quote its evidence. Answers became easier to check, and citation precision
+  and recall both went up.
 
-Benchmark: the 26 questions in `data/benchmark/questions.jsonl` (20 single-paper, 6 multi-paper).
+**What did not work**
+- BM25 hybrid search and rerankers. Each one improved one metric and hurt another, or made
+  queries much slower.
+- Scores dipped slightly after the parser fix (MRR 0.854 to 0.835). On 26 questions, differences
+  under about 0.03 MRR are noise, and we kept the fix because users and the LLM now get correct
+  text.
+- Detecting out-of-scope questions by retrieval score alone. The scores overlap with real
+  questions, so the prompt has to do part of the job.
+- Some misses are labeling gaps, not retrieval errors. The answer keys were written before the 30
+  papers were added on Oct 27, and a few of those papers also answer the broad questions.
 
-| Metric | Score |
-|---|---|
-| Recall@1 | 0.542 |
-| Recall@3 | 0.814 |
-| Recall@5 | 0.846 |
-| MRR | 0.76 |
-
-MRR moved between 0.761 and 0.762 from run to run because Chroma's nearest-neighbor search is
-approximate and near-tied chunks could swap order. Retrieval is now exact (see `retrieve.py`), so
-reruns give the same numbers.
-
-What the misses show:
-- 10 of 26 questions miss or rank the right paper below first. 3 of the 6 multi-paper questions
-  (q24, q25, q26) are in that group, and q25 gets none of its papers in the top 5.
-- 2610.18842v1 (physical recursive self-improvement) shows up in the top 5 of 8 of the 10 misses.
-  It pulls in anything that mentions agents improving themselves.
-- 2608.20331v1 (G-CARL) parses badly: pypdf drops the word spacing, so 20 of its chunks are
-  thrown out as garbled and only 25 are left.
-
-For comparison, the 10 smoke questions score Recall@1 0.900 and MRR 0.950. They are written from
-the abstracts, so they overstate how well retrieval works. The numbers above are the baseline.
-
-To reproduce the baseline and the current numbers:
-
-```bash
-python src/pull_arxiv.py --ids-from data/metadata.csv
-python src/parse_and_chunk.py
-python src/build_index.py --no-hub-correction --db chroma_db_baseline
-python src/evaluate_retrieval.py --db chroma_db_baseline --out data/processed/eval_baseline
-python src/build_index.py
-python src/evaluate_retrieval.py --out-of-scope data/benchmark/out_of_scope.jsonl
-python src/evaluate_retrieval.py --benchmark data/benchmark/smoke_questions.jsonl
-python src/plot_eval.py --baseline-dir data/processed/eval_baseline   # redraws docs/figures/
-```
-
-The Oct 27 baseline numbers come from the old parser. Rerunning these commands now gives the Nov 10
-column, because `parse_and_chunk.py` produces different chunks.
-
-Summary accuracy and business usefulness (1-5 rubrics) are not scored yet. That needs a Gemini key
-and `python src/summarize.py --batch data/benchmark/questions.jsonl`.
+**What we learned**
+- PDF extraction and chunking affect everything downstream, including retrieval quality.
+- A fixed benchmark makes improvements visible and reproducible.
+- Evidence-grounded prompts help, but a person still has to review the answers.
 
 ---
 
 ## Next Steps
 
-- Score prompt v1 against v2 on the 1-5 rubrics with `summarize.py --batch`, and check that every
-  out-of-scope question is turned down
-- Review the proposed benchmark label additions and, if agreed, save them as `questions_v2.jsonl`
-- Try query rewriting (question -> technical search terms) for the questions still missed because
-  business wording does not match the papers (q08, q20)
-- Grow the benchmark with questions from user testing (Issue #17)
+- **Automate ingestion** of newly published papers so the corpus stays current
+- **Improve reliability:** query rewriting for business-worded questions that miss (q08, q20),
+  better handling of out-of-scope questions, and human scoring of answers on the 1 to 5 accuracy
+  and usefulness rubrics
+- **Grow the benchmark** with real questions from KPMG user testing and review the proposed label
+  additions
+- **Move generation to KPMG's approved AI API** to meet internal security, governance and
+  infrastructure requirements
 
 ---
 
 ## License
 
-To be selected with the Challenge Advisor's approval.
+No open-source license has been chosen for this project. It was built for KPMG through Break
+Through Tech AI Studio, so please contact the team before reusing it.
 
 ---
 
 ## Acknowledgements
 
-Thank you to Abhinav Raghunathan (KPMG) for advising this project, and to Alexandra Ladyzhensky
-and the Break Through Tech AI Studio team for their support.
+Thank you to Abhinav Raghunathan and Ari Krause at KPMG for advising this project, to our AI
+Studio Coach Alexandra Ladyzhensky, and to the Break Through Tech AI Studio team for their
+support.
