@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+html, body { height: 100%; }
+body { background: #f7f7f5; color: #1f1f1d; }
+
+:root { --accent: #00338d; }
+
+/* Answer sections. Unlayered, so these take precedence over Tailwind utilities. */
+.answer h3[data-section="answer"] + p { font-size: 17px; }
+
+.answer h3[data-section="evidence"] ~ :not(h3),
+.answer h3[data-section="limitations"] ~ :not(h3) { font-size: 15px; color: rgb(0 0 0 / 0.6); }
+
+/* Business implications is the last section: its heading and what follows form one card. */
+.answer h3[data-section="business-implications"],
+.answer h3[data-section="business-implications"] ~ * {
+  margin: 0;
+  padding: 0.25rem 1rem;
+  background: rgb(0 0 0 / 0.035);
+  border-left: 3px solid var(--accent);
+}
+.answer h3[data-section="business-implications"] {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top-right-radius: 0.5rem;
+}
+.answer h3[data-section="business-implications"] ~ :not(h3) { font-size: 16px; color: inherit; }
+.answer h3[data-section="business-implications"] ~ :is(ul, ol) { padding-left: 2.25rem; }
+.answer h3[data-section="business-implications"] ~ :last-child {
+  padding-bottom: 0.75rem;
+  border-bottom-right-radius: 0.5rem;
+}
