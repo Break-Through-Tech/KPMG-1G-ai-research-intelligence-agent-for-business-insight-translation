@@ -7,7 +7,8 @@ they found, and explains what it means for the business, with citations back to 
 **Host company:** KPMG\
 **Program:** Break Through Tech AI Studio, Fall 2026 (Team KPMG 1G)\
 **Challenge Advisors:** Abhinav Raghunathan and Ari Krause, KPMG\
-**AI Studio Coach:** Alexandra Ladyzhensky, Break Through Tech
+**AI Studio Coach:** Alexandra Ladyzhensky, Break Through Tech\
+**Status:** Final project, presented December 8, 2026
 
 ---
 
@@ -29,9 +30,9 @@ they found, and explains what it means for the business, with citations back to 
 
 | Name | GitHub | Contributions |
 |---|---|---|
-| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo setup, PDF parsing and chunking, retrieval evaluation and tuning |
-| Sarah Khadder | [@skhadder](https://github.com/skhadder) | Benchmark questions and scoring rubrics, web chat interface and API, PDF upload, final demo integration |
-| Amy Weston | [@amyweston](https://github.com/amyweston) | Baseline RAG pipeline, evidence-first summarization with citation checks (`evidence.py`, `evaluate_summaries.py`) |
+| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo and environment setup, parsing and chunking pipeline, baseline RAG pipeline, retrieval evaluation and tuning |
+| Sarah Khadder | [@skhadder](https://github.com/skhadder) | Evaluation framework: benchmark queries and scoring rubrics; functional chat interface prototype for the final presentation (web UI, API, PDF upload) |
+| Amy Weston | [@amyweston](https://github.com/amyweston) | Exploratory data analysis, baseline RAG pipeline, evidence-first summarization with citation checks (`evidence.py`, `evaluate_summaries.py`) |
 | Nathanielle Onchengco | [@Nathanielle-dev](https://github.com/Nathanielle-dev) | arXiv corpus collection and metadata |
 
 ---
@@ -57,6 +58,19 @@ regulated, internal or client data. Only public arXiv papers are used.
 
 Success criteria, set by the Challenge Advisors: retrieval relevance, summary accuracy and
 clarity, business usefulness, and human validation by KPMG stakeholders.
+
+---
+
+## Milestones
+
+| Month | Milestone | Status |
+|---|---|---|
+| September | Foundation and baseline RAG: ingest the arXiv corpus, define the evaluation framework, stand up a baseline retrieval pipeline | Done |
+| October | Pipeline development and evaluation: retrieval + summarization, prompt engineering for business translation | Done |
+| November | Refinement, interaction layer, documentation and final delivery | Done |
+
+Tasks were tracked as GitHub Issues against the matching Milestone and on our
+[GitHub Project board](https://github.com/orgs/Break-Through-Tech/projects/224).
 
 ---
 
@@ -194,7 +208,7 @@ arXiv papers -> PDF parsing -> cleaning and chunking -> embeddings -> ChromaDB
                                                                          |
 question -> embed -> search with hub correction -> top 8 chunks (max 2 per paper)
                                                                          |
-                       LLM with an evidence-first prompt -> answer + quoted evidence + citations
+                       LLM (prompt v2, or evidence-first codex_v1) -> cited answer
 ```
 
 **Choices and why we made them.**
@@ -207,7 +221,7 @@ question -> embed -> search with hub correction -> top 8 chunks (max 2 per paper
 | Vector store | ChromaDB, exact search | simple local setup; exact search makes every eval run give the same numbers |
 | Context sent to the LLM | 8 chunks, at most 2 per paper | guarantees at least 4 papers, which is the most any benchmark question needs |
 | Generation | Gemini or Groq (configurable), via LangChain | free tiers that fit a student project; switching providers is one line in `.env` |
-| Prompt | evidence-first (`codex_v1`) | the model must quote an exact passage for every claim, and the code checks the quote exists |
+| Prompt | v2 (default) and evidence-first `codex_v1` (`--prompt codex_v1`) | v2 writes the sectioned answer with business implications that the chat interface shows; `codex_v1` makes the model quote an exact passage for every claim, and the code checks the quote exists |
 
 **Hub correction.** A few generic papers sat close to every question in embedding space. One
 survey was in the top 5 for 14 of the 26 benchmark questions. We center the embeddings on the
@@ -255,7 +269,7 @@ column):
 
 ![Where the first relevant paper ranked](docs/figures/first_correct_rank.png)
 
-**Summarization.** The evidence-first prompt raised citation precision to **89.13%** (+4.28
+**Summarization.** The evidence-first prompt (`codex_v1`) raised citation precision to **89.13%** (+4.28
 points) and citation recall to **78.53%** (+4.81 points) over the earlier prompt, as reported in
 our final presentation. These were measured with `evaluate_summaries.py`.
 
@@ -315,13 +329,13 @@ them.
 
 ## License
 
-No open-source license has been chosen for this project. It was built for KPMG through Break
-Through Tech AI Studio, so please contact the team before reusing it.
+<!-- License intentionally left blank. -->
 
 ---
 
 ## Acknowledgements
 
-Thank you to Abhinav Raghunathan and Ari Krause at KPMG for advising this project, to our AI
-Studio Coach Alexandra Ladyzhensky, and to the Break Through Tech AI Studio team for their
-support.
+Thank you to Abhinav Raghunathan at KPMG for advising this project, to our AI Studio Coach
+Alexandra Ladyzhensky, and to the Break Through Tech AI Studio team for their support.
+
+Special thanks to **Ari Krause, AI Architect at KPMG**, for advising and supporting this project.
