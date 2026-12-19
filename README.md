@@ -30,7 +30,7 @@ they found, and explains what it means for the business, with citations back to 
 
 | Name | GitHub | Contributions |
 |---|---|---|
-| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo and environment setup, parsing and chunking pipeline, baseline RAG pipeline, retrieval evaluation and tuning |
+| Arsenii Chan | [@ArseniiChan](https://github.com/ArseniiChan) | Repo and environment setup, parsing and chunking pipeline, baseline RAG pipeline, retrieval evaluation and tuning, arXiv pull script and 50-paper corpus build, first summarization step, retrieval and corpus charts |
 | Sarah Khadder | [@skhadder](https://github.com/skhadder) | Evaluation framework: benchmark queries and scoring rubrics; functional chat interface prototype for the final presentation (web UI, API, PDF upload) |
 | Amy Weston | [@amyweston](https://github.com/amyweston) | Exploratory data analysis, baseline RAG pipeline, evidence-first summarization with citation checks (`evidence.py`, `evaluate_summaries.py`) |
 | Nathanielle Onchengco | [@Nathanielle-dev](https://github.com/Nathanielle-dev) | arXiv corpus collection and metadata |
